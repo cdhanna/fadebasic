@@ -926,10 +926,23 @@ namespace FadeBasic.CSharp
         {
             var key = EmitRoot(switchStatement.expression);
 
+            // An int selected against int literals only (nearly every select in a program) compares
+            // as ints: the same bits, so the same answer as the raw-bit compare below. Besides being
+            // cheaper, it keeps a long chain of cases away from 64-bit compares, which Mono's
+            // WebAssembly AOT compiler (.NET 10) turns into invalid LLVM IR in a long if/else chain:
+            // a block with no terminator, and clang crashes on the whole assembly.
+            var allInt = key.type.tc == TypeCodes.INT && switchStatement.cases.All(c =>
+                c.values.All(v => EmitExpression(v).type.tc == TypeCodes.INT));
+
             // JUMP_TABLE compares raw register bits (ReadSpanAsUInt) and finds the LAST pushed
             // matching case first. Strings compare as pointers: only the same interned literal matches.
             string keyTemp;
-            if (key.type.tc == TypeCodes.STRING)
+            if (allInt)
+            {
+                keyTemp = NewTemp(key.type);
+                Line($"{keyTemp} = {key.code};");
+            }
+            else if (key.type.tc == TypeCodes.STRING)
             {
                 keyTemp = NewTemp(key.type);
                 Line($"{keyTemp} = {key.code};");
@@ -956,7 +969,11 @@ namespace FadeBasic.CSharp
                 {
                     var lit = EmitExpression(literal);
                     string test;
-                    if (key.type.tc == TypeCodes.STRING || lit.type.tc == TypeCodes.STRING)
+                    if (allInt)
+                    {
+                        test = $"{keyTemp} == {lit.code}";
+                    }
+                    else if (key.type.tc == TypeCodes.STRING || lit.type.tc == TypeCodes.STRING)
                     {
                         test = key.type.tc == TypeCodes.STRING && lit.type.tc == TypeCodes.STRING
                             ? $"(object){keyTemp} == (object){lit.code}"

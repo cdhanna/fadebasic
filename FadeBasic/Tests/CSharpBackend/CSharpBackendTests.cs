@@ -93,6 +93,34 @@ for i = 0 to 4
     case default : print ""other"" : endcase
   endselect
 next"),
+        // int selects compare as ints (CompileSwitch's allInt): negative keys, a value two cases
+        // share (the later case wins), a long chain, and an int against a float case, which
+        // keeps the raw-bit compare.
+        ("select_case_int_compare", @"
+for i = -2 to 14
+  t = -1
+  select i
+    case 0 : t = 17 : endcase
+    case 1 : t = 45 : endcase
+    case 2 : t = 48 : endcase
+    case 3, 4 : t = 49 : endcase
+    case 4 : t = 50 : endcase
+    case 5 : t = 51 : endcase
+    case 6 : t = 52 : endcase
+    case 7 : t = 10 : endcase
+    case 8 : t = 8 : endcase
+    case 9 : t = 9 : endcase
+    case 10 : t = 53 : endcase
+    case 11 : t = 13 : endcase
+    case 12 : t = 12 : endcase
+    case default : t = 99 : endcase
+  endselect
+  print i, t
+  select i
+    case 1.0 : print ""float one"" : endcase
+    case default : print ""not float one"" : endcase
+  endselect
+next"),
         ("select_string_identity", @"
 a$ = ""bob""
 b$ = ""b"" + ""ob""
